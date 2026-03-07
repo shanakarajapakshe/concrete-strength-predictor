@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # 🏗️ Concrete Compressive Strength Predictor
 
 A Machine Learning web application built for Civil Engineering that predicts the **Compressive Strength (MPa)** of concrete based on mix proportions.
@@ -172,4 +171,3 @@ This project is for educational and research purposes in Civil Engineering.
 =======
 # concrete-strength-predictor
 🏗️ ML-powered web app to predict Concrete Compressive Strength using Random Forest Regressor | 96.92% R² accuracy | Built with Python, Scikit-learn &amp; Streamlit
->>>>>>> ad2e5b05b527f25cdc3687e870722d81f333d9db
