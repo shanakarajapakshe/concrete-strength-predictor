@@ -306,4 +306,10 @@ with right:
         plt.close(fig3)
 
 st.divider()
-st.markdown("<center style='color:#555; font-size:0.8rem;'>Concrete Compressive Strength Predictor • Civil Engineering ML Project</center>", unsafe_allow_html=True)
+st.markdown(
+    "<center style='color:#777; font-size:0.85rem;'>"
+    "Concrete Compressive Strength Predictor • Civil Engineering ML Project<br>"
+    "Developed &amp; Owned by <strong>Shanaka Rajapakshe</strong> • &copy; 2026. All rights reserved."
+    "</center>",
+    unsafe_allow_html=True,
+)
