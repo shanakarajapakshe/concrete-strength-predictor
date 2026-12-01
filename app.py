@@ -86,7 +86,9 @@ def load_and_train():
     X_train_s = scaler.fit_transform(X_train)
     X_test_s  = scaler.transform(X_test)
 
-    model = RandomForestRegressor(n_estimators=200, random_state=42, n_jobs=-1)
+    # Community Cloud has tight process/resource limits. A single training worker
+    # avoids joblib exhausting the container while keeping the same 200-tree model.
+    model = RandomForestRegressor(n_estimators=200, random_state=42, n_jobs=1)
     model.fit(X_train_s, y_train)
 
     y_pred = model.predict(X_test_s)
@@ -271,6 +273,7 @@ with right:
         ax.text(0.05, 0.92, f"R² = {r2:.4f}", transform=ax.transAxes, color="#00d4aa", fontsize=9, fontweight="bold")
         fig.tight_layout()
         st.pyplot(fig)
+        plt.close(fig)
 
     with tab2:
         fig2, ax2 = plt.subplots(figsize=(6, 4), facecolor="#1a1d27")
@@ -285,6 +288,7 @@ with right:
         ax2.grid(True, color="#2a2d3a", linestyle="--", linewidth=0.5, alpha=0.7)
         fig2.tight_layout()
         st.pyplot(fig2)
+        plt.close(fig2)
 
     with tab3:
         fig3, ax3 = plt.subplots(figsize=(6, 4), facecolor="#1a1d27")
@@ -299,6 +303,7 @@ with right:
         ax3.grid(True, color="#2a2d3a", linestyle="--", linewidth=0.5, alpha=0.7)
         fig3.tight_layout()
         st.pyplot(fig3)
+        plt.close(fig3)
 
 st.divider()
 st.markdown("<center style='color:#555; font-size:0.8rem;'>Concrete Compressive Strength Predictor • Civil Engineering ML Project</center>", unsafe_allow_html=True)
