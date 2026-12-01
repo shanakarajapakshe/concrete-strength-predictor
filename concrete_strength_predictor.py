@@ -4,6 +4,21 @@
 #   Model: Random Forest Regressor
 # =============================================================
 
+# Streamlit Community Cloud was originally configured with this CLI file as
+# its entrypoint. When Streamlit executes it, render the web application and
+# stop before reaching the interactive input() loop below. Direct CLI usage is
+# preserved when this file is launched with Python.
+try:
+    from streamlit.runtime.scriptrunner import get_script_run_ctx
+except ImportError:
+    get_script_run_ctx = None
+
+if get_script_run_ctx is not None and get_script_run_ctx() is not None:
+    import streamlit as st
+    import app  # noqa: F401 - importing renders the Streamlit application
+
+    st.stop()
+
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
