@@ -158,13 +158,17 @@ with left:
     st.markdown("### 🧪 Enter Mix Proportions")
     method = st.selectbox(
         "Prediction model",
-        ["Sri Lanka site-cube model", "Sri Lanka mix-design model", "International reference model"],
+        ["CSEC site-cube model", "Sri Lanka mix-design model", "International reference model"],
     )
-    is_site = method == "Sri Lanka site-cube model"
+    is_site = method == "CSEC site-cube model"
     is_local = method == "Sri Lanka mix-design model"
     if is_site:
         office_model, office_data = load_office_model()
-        st.caption("Fitted to 194 Sri Lankan site batches representing 574 cube results. Held-out DTF MAE: 5.50 MPa.")
+        st.caption(
+            "Fitted to an office dataset provided by Civil and Structural Engineering "
+            "Consultancy (CSEC): 194 Sri Lankan site batches representing 574 cube results. "
+            "Held-out DTF MAE: 5.50 MPa."
+        )
         design_grade = st.selectbox(
             "Design grade",
             sorted(office_data["Design grade"].unique().astype(int).tolist()),

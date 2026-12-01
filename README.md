@@ -132,8 +132,9 @@ The bundled CSV contains the original lab records documented in `dataset/Sample/
 
 ### Local mix model
 
-The default **Sri Lanka site-cube model** is fitted to 194 batch/age records
-representing 574 individual cube measurements from the office workbook. It uses
+The default **CSEC site-cube model** is fitted to an office dataset provided by
+**Civil and Structural Engineering Consultancy (CSEC)**: 194 batch/age records
+representing 574 individual cube measurements. It uses
 design grade, actual age, cement content and water/cement ratio. Five-fold DTF
 group holdout gives 5.50 MPa MAE overall (C40 4.73, C60 3.31, C70 6.76 MPa).
 Run `python prepare_office_data.py` to rebuild the clean CSV without modifying
