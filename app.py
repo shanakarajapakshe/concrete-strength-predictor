@@ -1,12 +1,23 @@
+from pathlib import Path
+
 import streamlit as st
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import r2_score, mean_squared_error
+from validation import split_by_mix
+from local_strength import (
+    LOCAL_DATA_PATH,
+    OFFICE_DATA_PATH,
+    fit_local_model,
+    fit_office_model,
+    local_features,
+    office_features,
+    recipe_groups,
+)
 
 # ─────────────────────────────────────────────
 # PAGE CONFIG
@@ -68,13 +79,8 @@ st.markdown("""
 # ─────────────────────────────────────────────
 @st.cache_resource
 def load_and_train():
-    df = pd.read_csv("concrete_data.csv")
-    X = df.drop(columns=["Strength"])
-    y = df["Strength"]
-
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42
-    )
+    df = pd.read_csv(Path(__file__).with_name("concrete_data.csv"))
+    X_train, X_test, y_train, y_test = split_by_mix(df)
 
     scaler = StandardScaler()
     X_train_s = scaler.fit_transform(X_train)
@@ -87,7 +93,22 @@ def load_and_train():
     r2   = r2_score(y_test, y_pred)
     rmse = np.sqrt(mean_squared_error(y_test, y_pred))
 
-    return model, scaler, X.columns.tolist(), r2, rmse, y_test, y_pred, model.feature_importances_, df
+    return model, scaler, X_train.columns.tolist(), r2, rmse, len(y_train), y_test, y_pred, model.feature_importances_, df
+
+
+@st.cache_resource
+def load_local_model():
+    baseline, scaler, columns, *_ = load_and_train()
+    data = pd.read_csv(LOCAL_DATA_PATH)
+    predictions = baseline.predict(scaler.transform(data[columns]))
+    features = local_features(data, predictions)
+    return fit_local_model(features, data["Strength"], recipe_groups(data, columns)), data
+
+
+@st.cache_resource
+def load_office_model():
+    data = pd.read_csv(OFFICE_DATA_PATH)
+    return fit_office_model(data), data
 
 
 def get_grade(mpa):
@@ -102,24 +123,25 @@ def get_grade(mpa):
 # HEADER
 # ─────────────────────────────────────────────
 st.markdown("# 🏗️ Concrete Compressive Strength Predictor")
-st.markdown("**Civil Engineering ML Project** — Random Forest Regressor")
+st.markdown("Estimate compressive strength from your mix design.")
 st.divider()
 
 # Load model
 with st.spinner("⚙️ Training model..."):
-    model, scaler, feature_names, r2, rmse, y_test, y_pred, importances, df = load_and_train()
+    model, scaler, feature_names, r2, rmse, train_count, y_test, y_pred, importances, df = load_and_train()
 
 # ─────────────────────────────────────────────
 # MODEL METRICS
 # ─────────────────────────────────────────────
-st.markdown("### 📊 Model Performance")
+st.markdown("### 📊 Random Forest Performance on Held-Out Mix Recipes")
+st.caption("Each mix recipe is held out as a group across curing ages. Scores are based on the bundled dataset.")
 c1, c2, c3, c4 = st.columns(4)
 with c1:
-    st.markdown(f'<div class="metric-box"><div class="metric-value">{r2*100:.2f}%</div><div class="metric-label">R² Accuracy</div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="metric-box"><div class="metric-value">{r2:.3f}</div><div class="metric-label">R² Score</div></div>', unsafe_allow_html=True)
 with c2:
     st.markdown(f'<div class="metric-box"><div class="metric-value">{rmse:.2f}</div><div class="metric-label">RMSE (MPa)</div></div>', unsafe_allow_html=True)
 with c3:
-    st.markdown(f'<div class="metric-box"><div class="metric-value">{len(df)}</div><div class="metric-label">Training Samples</div></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="metric-box"><div class="metric-value">{train_count}</div><div class="metric-label">Training Samples</div></div>', unsafe_allow_html=True)
 with c4:
     st.markdown(f'<div class="metric-box"><div class="metric-value">200</div><div class="metric-label">Decision Trees</div></div>', unsafe_allow_html=True)
 
@@ -132,6 +154,33 @@ left, right = st.columns([1, 1.6], gap="large")
 
 with left:
     st.markdown("### 🧪 Enter Mix Proportions")
+    method = st.selectbox(
+        "Prediction model",
+        ["Sri Lanka site-cube model", "Sri Lanka mix-design model", "International reference model"],
+    )
+    is_site = method == "Sri Lanka site-cube model"
+    is_local = method == "Sri Lanka mix-design model"
+    if is_site:
+        office_model, office_data = load_office_model()
+        st.caption("Fitted to 194 Sri Lankan site batches representing 574 cube results. Held-out DTF MAE: 5.50 MPa.")
+        design_grade = st.selectbox(
+            "Design grade",
+            sorted(office_data["Design grade"].unique().astype(int).tolist()),
+            index=None,
+            format_func=lambda grade: f"C{grade}",
+        )
+        silica_fume = st.number_input("Silica Fume (kg/m³)", min_value=0.0, step=1.0)
+    elif is_local:
+        local_model, local_data = load_local_model()
+        st.caption("Fitted to 35 complete local mix designs with 7- and 28-day results.")
+        design_grade = st.selectbox(
+            "Design grade (from mix design)",
+            sorted(local_data["Design grade"].unique().tolist()),
+            index=None,
+            format_func=lambda grade: f"C{grade}",
+        )
+        cement_type = st.selectbox("Cement type", local_data["Cement type"].unique().tolist())
+        silica_fume = st.number_input("Silica Fume (kg/m³)", min_value=0.0, step=1.0)
 
     cement     = st.number_input("Cement (kg/m³)",            min_value=0.0, value=350.0, step=10.0)
     slag       = st.number_input("Blast Furnace Slag (kg/m³)", min_value=0.0, value=0.0,   step=10.0)
@@ -140,25 +189,71 @@ with left:
     superp     = st.number_input("Superplasticizer (kg/m³)",   min_value=0.0, value=0.0,   step=1.0)
     coarse_agg = st.number_input("Coarse Aggregate (kg/m³)",   min_value=0.0, value=1050.0,step=10.0)
     fine_agg   = st.number_input("Fine Aggregate (kg/m³)",     min_value=0.0, value=800.0, step=10.0)
-    age        = st.number_input("Age (days)",                 min_value=1,   value=28,    step=1)
+    if is_site:
+        age = st.number_input("Actual test age (days)", min_value=7, max_value=56, value=28, step=1)
+    elif is_local:
+        age = st.selectbox("Age (days)", [7, 28], index=1)
+    else:
+        age = st.number_input("Age (days)", min_value=1, value=28, step=1)
 
     if st.button("🔍 Predict Strength"):
         input_df = pd.DataFrame([[cement, slag, fly_ash, water, superp, coarse_agg, fine_agg, age]],
                                  columns=feature_names)
         input_scaled = scaler.transform(input_df)
         prediction   = model.predict(input_scaled)[0]
-        grade_code, grade_label, grade_color = get_grade(prediction)
-
-        st.markdown(f"""
-        <div class="result-box">
-            <div class="result-mpa">{prediction:.2f} MPa</div>
-            <div class="result-grade">{grade_label}</div>
-            <div style="color:#aaa; margin-top:8px; font-size:0.9rem;">Concrete Grade: <b style="color:white">{grade_code}</b></div>
-        </div>
-        """, unsafe_allow_html=True)
+        if is_site:
+            if design_grade is None:
+                st.error("Select the concrete design grade.")
+            elif water == 0 or cement + slag + fly_ash + silica_fume == 0:
+                st.error("Enter positive water and total binder quantities.")
+            else:
+                mix = input_df.assign(
+                    **{"Design grade": design_grade, "Silica Fume": silica_fume}
+                )
+                prediction = office_model.predict(office_features(mix))[0]
+                binder = cement + slag + fly_ash + silica_fume
+                wc = water / binder
+                grade_reference = office_data.loc[office_data["Design grade"].eq(design_grade)]
+                warnings = []
+                if not grade_reference["Cement"].min() <= cement <= grade_reference["Cement"].max():
+                    warnings.append("cement")
+                if not grade_reference["Water cement ratio"].min() <= wc <= grade_reference["Water cement ratio"].max():
+                    warnings.append("water/cement ratio")
+                if not grade_reference["Age"].min() <= age <= grade_reference["Age"].max():
+                    warnings.append("age")
+                if warnings:
+                    st.warning(f"Outside the office C{design_grade} data range: {', '.join(warnings)}.")
+                st.metric("Estimated site-cube strength", f"{prediction:.2f} MPa")
+                st.caption("Experimental estimate. Confirm with the specified cube-testing procedure.")
+        elif is_local:
+            if design_grade is None:
+                st.error("Select the grade specified in the mix design.")
+            elif water == 0 or cement + slag + fly_ash + silica_fume == 0:
+                st.error("Enter positive water and total binder quantities.")
+            else:
+                mix = input_df.assign(
+                    **{"Design grade": design_grade, "Cement type": cement_type, "Silica Fume": silica_fume}
+                )
+                prediction = local_model.predict(local_features(mix, [prediction]))[0]
+                ingredients = [column for column in feature_names if column != "Age"] + ["Silica Fume"]
+                reference_mixes = local_data.loc[local_data["Design grade"].eq(design_grade), ingredients]
+                quantities = mix[ingredients].iloc[0]
+                outside = quantities.lt(reference_mixes.min()) | quantities.gt(reference_mixes.max())
+                if outside.any():
+                    st.warning(f"Outside the local C{design_grade} data range: {', '.join(outside.index[outside])}.")
+                st.metric("Estimated compressive strength", f"{prediction:.2f} MPa")
+        else:
+            grade_code, grade_label, grade_color = get_grade(prediction)
+            st.markdown(f"""
+            <div class="result-box">
+                <div class="result-mpa">{prediction:.2f} MPa</div>
+                <div class="result-grade">{grade_label}</div>
+                <div style="color:#aaa; margin-top:8px; font-size:0.9rem;">Concrete Grade: <b style="color:white">{grade_code}</b></div>
+            </div>
+            """, unsafe_allow_html=True)
 
 with right:
-    st.markdown("### 📈 Model Visualizations")
+    st.markdown("### 📈 Random Forest Visualizations")
 
     tab1, tab2, tab3 = st.tabs(["Actual vs Predicted", "Feature Importance", "Data Distribution"])
 

@@ -10,9 +10,9 @@ import matplotlib.pyplot as plt
 import matplotlib.gridspec as gridspec
 
 from sklearn.ensemble import RandomForestRegressor
-from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import r2_score, mean_squared_error
+from validation import split_by_mix
 
 
 # ─────────────────────────────────────────────
@@ -35,22 +35,17 @@ def load_data(filepath="concrete_data.csv"):
 # 2. PREPROCESS & SPLIT
 # ─────────────────────────────────────────────
 def preprocess(df):
-    X = df.drop(columns=["Strength"])
-    y = df["Strength"]
-
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42
-    )
+    X_train, X_test, y_train, y_test = split_by_mix(df)
 
     scaler = StandardScaler()
     X_train_scaled = scaler.fit_transform(X_train)
     X_test_scaled  = scaler.transform(X_test)
 
-    print(f"\n✅ Data Split Complete:")
+    print("\n✅ Data split complete. Each mix recipe is kept together across ages.")
     print(f"   Training samples : {X_train.shape[0]}")
     print(f"   Testing  samples : {X_test.shape[0]}")
 
-    return X_train_scaled, X_test_scaled, y_train, y_test, scaler, X.columns.tolist()
+    return X_train_scaled, X_test_scaled, y_train, y_test, scaler, X_train.columns.tolist()
 
 
 # ─────────────────────────────────────────────
@@ -82,7 +77,7 @@ def evaluate_model(model, X_test, y_test):
     print("\n" + "=" * 55)
     print("  MODEL EVALUATION RESULTS")
     print("=" * 55)
-    print(f"   R² Score  : {r2:.4f}  ({r2 * 100:.2f}% accuracy)")
+    print(f"   R² Score  : {r2:.4f}")
     print(f"   MSE       : {mse:.4f}")
     print(f"   RMSE      : {rmse:.4f} MPa")
     print("=" * 55)
@@ -121,8 +116,8 @@ def predict_strength(model, scaler, feature_names):
             except ValueError:
                 print("  ⚠️  Please enter a valid number.")
 
-    input_array = np.array(values).reshape(1, -1)
-    input_scaled = scaler.transform(input_array)
+    input_df = pd.DataFrame([values], columns=feature_names)
+    input_scaled = scaler.transform(input_df)
     prediction = model.predict(input_scaled)[0]
 
     print("\n" + "─" * 55)
