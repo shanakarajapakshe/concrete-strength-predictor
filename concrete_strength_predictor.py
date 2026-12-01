@@ -14,8 +14,14 @@ except ImportError:
     get_script_run_ctx = None
 
 if get_script_run_ctx is not None and get_script_run_ctx() is not None:
+    import runpy
+    from pathlib import Path as _Path
+
     import streamlit as st
-    import app  # noqa: F401 - importing renders the Streamlit application
+
+    # Execute on every Streamlit rerun. A normal import is cached after the
+    # first render and would leave the page blank when a widget changes.
+    runpy.run_path(str(_Path(__file__).with_name("app.py")), run_name="__streamlit_app__")
 
     st.stop()
 
